@@ -73,10 +73,10 @@ run(
     "import pathlib,sys; base=pathlib.Path(sys._base_executable).resolve(); root=pathlib.Path(sys.argv[1]).resolve(); assert root in base.parents, (base,root); import hermes_cli.main,run_agent",
     path.join(packageRoot, "runtime", "python")
   ],
-  { env: getRuntimeEnvironment() }
+  { env: getRuntimeEnvironment(), timeout: 120_000 }
 );
 
-run(hermes, ["--version"], { env: getRuntimeEnvironment() });
+run(hermes, ["--version"], { env: getRuntimeEnvironment(), timeout: 120_000 });
 const smokeHome = path.join(packageRoot, "runtime", ".smoke-home");
 fs.rmSync(smokeHome, { recursive: true, force: true });
 try {
