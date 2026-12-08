@@ -29,7 +29,7 @@ const {
 } = require("./helpers/fake-package");
 
 function tempDirectory(context) {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "hermes-npm-lock-"));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "nastech-npm-lock-"));
   context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   return directory;
 }
@@ -60,7 +60,7 @@ test("waits for a lock held by a live process and gives up at the timeout", (con
   let waitedFor = null;
   assert.throws(
     () => acquireProvisionLock(lockPath, { timeoutMs: 300, pollMs: 50, onWait: (lock) => { waitedFor = lock; } }),
-    /Timed out waiting for another Hermes Agent setup/
+    /Timed out waiting for another Nastech Agent setup/
   );
   assert.deepEqual(waitedFor, holder);
   assert.deepEqual(JSON.parse(fs.readFileSync(lockPath, "utf8")), holder);
@@ -178,7 +178,7 @@ test("reports a package root that cannot hold the lock instead of throwing", (co
 
 test("first launch provisions the missing runtime and keeps stdout clean", async (context) => {
   const { packageRoot } = createFakePackage(context);
-  const first = await runNode(path.join(packageRoot, "bin", "hermes.js"), ["--version"]);
+  const first = await runNode(path.join(packageRoot, "bin", "nastech.js"), ["--version"]);
   assert.equal(first.status, 0, first.stderr);
   assert.equal(first.stdout.trim(), expectedFakeVersionOutput());
   assert.match(first.stderr, /one-time download, usually 1-2 minutes/);
@@ -186,7 +186,7 @@ test("first launch provisions the missing runtime and keeps stdout clean", async
   assert.equal(countPostinstallRuns(packageRoot), 1);
   assert.equal(fs.existsSync(getProvisionLockPath(packageRoot)), false);
 
-  const second = await runNode(path.join(packageRoot, "bin", "hermes.js"), ["--version"]);
+  const second = await runNode(path.join(packageRoot, "bin", "nastech.js"), ["--version"]);
   assert.equal(second.status, 0, second.stderr);
   assert.equal(second.stderr, "");
   assert.equal(countPostinstallRuns(packageRoot), 1);
@@ -196,9 +196,9 @@ test("concurrent first launches provision the runtime once", async (context) => 
   const { packageRoot } = createFakePackage(context);
   const env = { FAKE_POSTINSTALL_DELAY_MS: "1500" };
   const results = await Promise.all([
-    runNode(path.join(packageRoot, "bin", "hermes.js"), ["--version"], { env }),
-    runNode(path.join(packageRoot, "bin", "hermes.js"), ["--version"], { env }),
-    runNode(path.join(packageRoot, "bin", "hermes.js"), ["--version"], { env })
+    runNode(path.join(packageRoot, "bin", "nastech.js"), ["--version"], { env }),
+    runNode(path.join(packageRoot, "bin", "nastech.js"), ["--version"], { env }),
+    runNode(path.join(packageRoot, "bin", "nastech.js"), ["--version"], { env })
   ]);
   for (const result of results) {
     assert.equal(result.status, 0, result.stderr);
@@ -206,53 +206,53 @@ test("concurrent first launches provision the runtime once", async (context) => 
   }
   assert.equal(countPostinstallRuns(packageRoot), 1);
   assert.equal(results.filter((result) => /one-time download/.test(result.stderr)).length, 1);
-  assert.equal(results.filter((result) => /Waiting for another Hermes Agent setup/.test(result.stderr)).length, 2);
+  assert.equal(results.filter((result) => /Waiting for another Nastech Agent setup/.test(result.stderr)).length, 2);
 });
 
-test("a failed first-launch setup exits non-zero and points to hermes-npm setup", async (context) => {
+test("a failed first-launch setup exits non-zero and points to nastech-npm setup", async (context) => {
   const { packageRoot } = createFakePackage(context);
-  const result = await runNode(path.join(packageRoot, "bin", "hermes.js"), ["--version"], {
+  const result = await runNode(path.join(packageRoot, "bin", "nastech.js"), ["--version"], {
     env: { FAKE_POSTINSTALL_EXIT: "3" }
   });
   assert.equal(result.status, 1);
   assert.equal(result.stdout, "");
   assert.match(result.stderr, /setup failed with exit code 3/);
-  assert.match(result.stderr, /hermes-npm setup/);
+  assert.match(result.stderr, /nastech-npm setup/);
   assert.equal(fs.existsSync(getProvisionLockPath(packageRoot)), false);
 });
 
-test("HERMES_NPM_AUTO_SETUP=0 keeps the explicit not-ready error", async (context) => {
+test("NASTECH_NPM_AUTO_SETUP=0 keeps the explicit not-ready error", async (context) => {
   const { packageRoot } = createFakePackage(context);
-  const result = await runNode(path.join(packageRoot, "bin", "hermes-agent.js"), [], {
-    env: { HERMES_NPM_AUTO_SETUP: "0" }
+  const result = await runNode(path.join(packageRoot, "bin", "nastech-agent.js"), [], {
+    env: { NASTECH_NPM_AUTO_SETUP: "0" }
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /isolated runtime is not ready/);
-  assert.match(result.stderr, /hermes-npm setup/);
+  assert.match(result.stderr, /nastech-npm setup/);
   assert.equal(countPostinstallRuns(packageRoot), 0);
 });
 
 for (const command of ["setup", "provision"]) {
-  test(`hermes-npm ${command} runs the package installer`, async (context) => {
+  test(`nastech-npm ${command} runs the package installer`, async (context) => {
     const { packageRoot } = createFakePackage(context);
-    const result = await runNode(path.join(packageRoot, "bin", "hermes-npm.js"), [command]);
+    const result = await runNode(path.join(packageRoot, "bin", "nastech-npm.js"), [command]);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /fake postinstall stdout/);
     assert.equal(countPostinstallRuns(packageRoot), 1);
 
-    const repeat = await runNode(path.join(packageRoot, "bin", "hermes-npm.js"), [command]);
+    const repeat = await runNode(path.join(packageRoot, "bin", "nastech-npm.js"), [command]);
     assert.equal(repeat.status, 0, repeat.stderr);
     assert.equal(countPostinstallRuns(packageRoot), 2);
   });
 }
 
-test("hermes-npm setup propagates installer failure and rejects options", async (context) => {
+test("nastech-npm setup propagates installer failure and rejects options", async (context) => {
   const { packageRoot } = createFakePackage(context);
-  const failed = await runNode(path.join(packageRoot, "bin", "hermes-npm.js"), ["setup"], {
+  const failed = await runNode(path.join(packageRoot, "bin", "nastech-npm.js"), ["setup"], {
     env: { FAKE_POSTINSTALL_EXIT: "4" }
   });
   assert.equal(failed.status, 4);
-  const unknown = await runNode(path.join(packageRoot, "bin", "hermes-npm.js"), ["setup", "--yes"]);
+  const unknown = await runNode(path.join(packageRoot, "bin", "nastech-npm.js"), ["setup", "--yes"]);
   assert.equal(unknown.status, 2);
   assert.match(unknown.stderr, /Unknown setup option: --yes/);
   assert.equal(countPostinstallRuns(packageRoot), 1);
@@ -287,11 +287,11 @@ test("locates the package npm reinstalls for project and global scopes", () => {
   const project = path.join(path.parse(process.cwd()).root, "work", "project");
   assert.equal(
     getUpdatedPackageRoot({ isGlobal: false, projectRoot: project }),
-    path.join(project, "node_modules", "hermes-agent")
+    path.join(project, "node_modules", "nastech-agent")
   );
   assert.equal(
     path.basename(getUpdatedPackageRoot({ isGlobal: true, projectRoot: null })),
-    "hermes-agent"
+    "nastech-agent"
   );
 });
 
@@ -299,13 +299,13 @@ function simulateNpmInstall(projectRoot, version, { runsPostinstall }) {
   const calls = [];
   const spawn = (command, args, options) => {
     calls.push({ command, args, options });
-    const root = path.join(projectRoot, "node_modules", "hermes-agent");
+    const root = path.join(projectRoot, "node_modules", "nastech-agent");
     fs.rmSync(root, { recursive: true, force: true });
     fs.mkdirSync(root, { recursive: true });
     fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({
-      name: "hermes-agent",
+      name: "nastech-agent",
       version,
-      hermesAgent: { runtimeDirectory: "runtime/hermes-agent" }
+      nastechAgent: { runtimeDirectory: "runtime/nastech-agent" }
     }));
     writeFakePostinstall(root);
     if (runsPostinstall) {
@@ -321,7 +321,7 @@ function quietConsole(context) {
   for (const method of ["log", "warn", "error"]) context.mock.method(console, method, () => {});
 }
 
-test("hermes-npm update provisions the new version when npm 12 skipped its install script", (context) => {
+test("nastech-npm update provisions the new version when npm 12 skipped its install script", (context) => {
   quietConsole(context);
   const projectRoot = tempDirectory(context);
   const npm = simulateNpmInstall(projectRoot, "99.0.0", { runsPostinstall: false });
@@ -329,17 +329,17 @@ test("hermes-npm update provisions the new version when npm 12 skipped its insta
     detectInstallContext: () => ({ isGlobal: false, projectRoot }),
     spawnSync: npm.spawn
   });
-  const root = path.join(projectRoot, "node_modules", "hermes-agent");
+  const root = path.join(projectRoot, "node_modules", "nastech-agent");
   assert.equal(status, 0);
   assert.equal(npm.calls.length, 1);
   assert.equal(npm.calls[0].args.some((arg) => arg.includes("allow-scripts")), false);
-  assert.ok(npm.calls[0].args.includes("hermes-agent@99.0.0"));
+  assert.ok(npm.calls[0].args.includes("nastech-agent@99.0.0"));
   assert.equal(npm.calls[0].options.cwd, projectRoot);
   assert.equal(countPostinstallRuns(root), 1);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root, ".hermes-agent-runtime.json"), "utf8")).npmVersion, "99.0.0");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, ".nastech-agent-runtime.json"), "utf8")).npmVersion, "99.0.0");
 });
 
-test("hermes-npm update leaves a runtime that npm already provisioned alone", (context) => {
+test("nastech-npm update leaves a runtime that npm already provisioned alone", (context) => {
   quietConsole(context);
   const projectRoot = tempDirectory(context);
   const npm = simulateNpmInstall(projectRoot, "99.0.0", { runsPostinstall: true });
@@ -348,10 +348,10 @@ test("hermes-npm update leaves a runtime that npm already provisioned alone", (c
     spawnSync: npm.spawn
   });
   assert.equal(status, 0);
-  assert.equal(countPostinstallRuns(path.join(projectRoot, "node_modules", "hermes-agent")), 1);
+  assert.equal(countPostinstallRuns(path.join(projectRoot, "node_modules", "nastech-agent")), 1);
 });
 
-test("hermes-npm update reports npm and fallback failures", (context) => {
+test("nastech-npm update reports npm and fallback failures", (context) => {
   quietConsole(context);
   const projectRoot = tempDirectory(context);
   const detect = () => ({ isGlobal: false, projectRoot });

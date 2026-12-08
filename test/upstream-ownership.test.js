@@ -6,45 +6,45 @@ const path = require("node:path");
 const test = require("node:test");
 
 const {
-  getDefaultHermesRoot,
+  getDefaultNastechRoot,
   getInstallKey,
-  getPlatformDefaultHermesHome,
+  getPlatformDefaultNastechHome,
   readUpstreamOwnership,
   reclaimNpmOwnership,
   resolveLikePython
 } = require("../lib/upstream-ownership");
 
 function tempDirectory(context) {
-  const directory = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "hermes-ownership-")));
+  const directory = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "nastech-ownership-")));
   context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   return directory;
 }
 
-function rootFor(home, hermesHome, extraEnv = {}) {
+function rootFor(home, nastechHome, extraEnv = {}) {
   const env = { ...extraEnv };
   if (process.platform === "win32") env.LOCALAPPDATA = path.join(home, "AppData", "Local");
-  if (hermesHome !== undefined) env.HERMES_HOME = hermesHome;
-  return getDefaultHermesRoot({ env, home });
+  if (nastechHome !== undefined) env.NASTECH_HOME = nastechHome;
+  return getDefaultNastechRoot({ env, home });
 }
 
 function nativeHome(home) {
-  return process.platform === "win32" ? path.join(home, "AppData", "Local", "hermes") : path.join(home, ".hermes");
+  return process.platform === "win32" ? path.join(home, "AppData", "Local", "nastech") : path.join(home, ".nastech");
 }
 
-test("uses the platform default Hermes home without HERMES_HOME", () => {
-  assert.equal(getPlatformDefaultHermesHome("linux", {}, "/home/user"), "/home/user/.hermes");
-  assert.equal(getPlatformDefaultHermesHome("darwin", { HERMES_DATA_DIR_SUFFIX: "-dev" }, "/Users/user"), "/Users/user/.hermes-dev");
+test("uses the platform default Nastech home without NASTECH_HOME", () => {
+  assert.equal(getPlatformDefaultNastechHome("linux", {}, "/home/user"), "/home/user/.nastech");
+  assert.equal(getPlatformDefaultNastechHome("darwin", { NASTECH_DATA_DIR_SUFFIX: "-dev" }, "/Users/user"), "/Users/user/.nastech-dev");
   assert.equal(
-    getPlatformDefaultHermesHome("win32", { LOCALAPPDATA: "D:\\Local" }, "C:\\Users\\user"),
-    "D:\\Local\\hermes"
+    getPlatformDefaultNastechHome("win32", { LOCALAPPDATA: "D:\\Local" }, "C:\\Users\\user"),
+    "D:\\Local\\nastech"
   );
   assert.equal(
-    getPlatformDefaultHermesHome("win32", { LOCALAPPDATA: "  " }, "C:\\Users\\user"),
-    "C:\\Users\\user\\AppData\\Local\\hermes"
+    getPlatformDefaultNastechHome("win32", { LOCALAPPDATA: "  " }, "C:\\Users\\user"),
+    "C:\\Users\\user\\AppData\\Local\\nastech"
   );
 });
 
-test("keeps the platform default root for a HERMES_HOME inside it", (context) => {
+test("keeps the platform default root for a NASTECH_HOME inside it", (context) => {
   const home = tempDirectory(context);
   fs.mkdirSync(path.join(nativeHome(home), "profiles", "work"), { recursive: true });
   assert.equal(rootFor(home), nativeHome(home));
@@ -54,27 +54,27 @@ test("keeps the platform default root for a HERMES_HOME inside it", (context) =>
   assert.equal(rootFor(home, path.join(nativeHome(home), "profiles", "not-created-yet")), nativeHome(home));
 });
 
-test("uses a HERMES_HOME outside the platform default as the root", (context) => {
+test("uses a NASTECH_HOME outside the platform default as the root", (context) => {
   const home = tempDirectory(context);
-  const custom = path.join(home, "srv", "hermes-home");
+  const custom = path.join(home, "srv", "nastech-home");
   assert.equal(rootFor(home, custom), custom);
 });
 
-test("uses the grandparent of a profile HERMES_HOME outside the platform default", (context) => {
+test("uses the grandparent of a profile NASTECH_HOME outside the platform default", (context) => {
   const home = tempDirectory(context);
-  const customRoot = path.join(home, "srv", "hermes");
+  const customRoot = path.join(home, "srv", "nastech");
   assert.equal(rootFor(home, path.join(customRoot, "profiles", "work")), customRoot);
 });
 
-test("expands variables and the user home in HERMES_HOME", (context) => {
+test("expands variables and the user home in NASTECH_HOME", (context) => {
   const home = tempDirectory(context);
   const homeVariable = process.platform === "win32" ? "USERPROFILE" : "HOME";
-  assert.equal(rootFor(home, "$HERMES_TEST_BASE/profiles/x", { HERMES_TEST_BASE: path.join(home, "base") }), path.join(home, "base"));
-  assert.equal(rootFor(home, "${HERMES_TEST_BASE}", { HERMES_TEST_BASE: path.join(home, "base") }), path.join(home, "base"));
+  assert.equal(rootFor(home, "$NASTECH_TEST_BASE/profiles/x", { NASTECH_TEST_BASE: path.join(home, "base") }), path.join(home, "base"));
+  assert.equal(rootFor(home, "${NASTECH_TEST_BASE}", { NASTECH_TEST_BASE: path.join(home, "base") }), path.join(home, "base"));
   assert.equal(rootFor(home, "~/custom", { [homeVariable]: home }), path.join(home, "custom"));
 });
 
-test("treats HERMES_HOME through a symlink to the default home as the default root", (context) => {
+test("treats NASTECH_HOME through a symlink to the default home as the default root", (context) => {
   const home = tempDirectory(context);
   fs.mkdirSync(nativeHome(home), { recursive: true });
   const link = path.join(home, "linked-home");
@@ -89,10 +89,10 @@ test("treats HERMES_HOME through a symlink to the default home as the default ro
 
 test("derives the install key from the resolved checkout path", (context) => {
   const directory = tempDirectory(context);
-  const checkout = path.join(directory, "runtime", "hermes-agent");
+  const checkout = path.join(directory, "runtime", "nastech-agent");
   fs.mkdirSync(checkout, { recursive: true });
   assert.match(getInstallKey(checkout), /^[0-9a-f]{16}$/u);
-  assert.equal(getInstallKey(path.join(checkout, "..", "hermes-agent")), getInstallKey(checkout));
+  assert.equal(getInstallKey(path.join(checkout, "..", "nastech-agent")), getInstallKey(checkout));
   assert.equal(resolveLikePython(path.join(checkout, "missing", "child")), path.join(checkout, "missing", "child"));
 });
 
@@ -104,9 +104,9 @@ test("computes the same install key as upstream's Python implementation", (conte
   }
   // os.tmpdir() is a symlink on macOS (/var -> /private/var) and an 8.3 short
   // path on some Windows runners; pass it unresolved so both sides resolve it.
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), "hermes-ownership-"));
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "nastech-ownership-"));
   context.after(() => fs.rmSync(base, { recursive: true, force: true }));
-  const checkout = path.join(base, "Runtime", "hermes-agent");
+  const checkout = path.join(base, "Runtime", "nastech-agent");
   fs.mkdirSync(checkout, { recursive: true });
   const script = [
     "import hashlib, sys",
@@ -120,22 +120,22 @@ test("computes the same install key as upstream's Python implementation", (conte
 
 function createOwnedCheckout(context, facts) {
   const home = tempDirectory(context);
-  const hermesHome = path.join(home, "hermes-home");
-  const checkout = path.join(home, "prefix", "hermes-agent", "runtime", "hermes-agent");
+  const nastechHome = path.join(home, "nastech-home");
+  const checkout = path.join(home, "prefix", "nastech-agent", "runtime", "nastech-agent");
   fs.mkdirSync(checkout, { recursive: true });
-  const options = { env: { HERMES_HOME: hermesHome, LOCALAPPDATA: path.join(home, "AppData", "Local") }, home };
-  const stateDirectory = path.join(hermesHome, "installs", getInstallKey(checkout));
+  const options = { env: { NASTECH_HOME: nastechHome, LOCALAPPDATA: path.join(home, "AppData", "Local") }, home };
+  const stateDirectory = path.join(nastechHome, "installs", getInstallKey(checkout));
   if (facts !== undefined) {
     fs.mkdirSync(stateDirectory, { recursive: true });
     fs.writeFileSync(path.join(stateDirectory, "facts.json"), facts);
   }
-  return { checkout, hermesHome, options, stateDirectory };
+  return { checkout, nastechHome, options, stateDirectory };
 }
 
 test("reports npm ownership when upstream has no record for the checkout", (context) => {
-  const { checkout, hermesHome, options, stateDirectory } = createOwnedCheckout(context);
+  const { checkout, nastechHome, options, stateDirectory } = createOwnedCheckout(context);
   const ownership = readUpstreamOwnership(checkout, options);
-  assert.equal(ownership.hermesRoot, hermesHome);
+  assert.equal(ownership.nastechRoot, nastechHome);
   assert.equal(ownership.installStateDirectory, stateDirectory);
   assert.equal(ownership.dependenciesOwner, "npm");
   assert.equal(ownership.dependencyEnvironment, null);
@@ -144,7 +144,7 @@ test("reports npm ownership when upstream has no record for the checkout", (cont
 });
 
 test("reports the environment upstream's package manager selected", (context) => {
-  const environment = "/home/user/.hermes/installs/key/environments/abc/venv";
+  const environment = "/home/user/.nastech/installs/key/environments/abc/venv";
   const { checkout, options } = createOwnedCheckout(
     context,
     `\uFEFF${JSON.stringify({ packages: { venv: { environment } }, schema: 1 })}`
@@ -187,17 +187,17 @@ function quietLog() {
 }
 
 test("reclaims only this checkout's upstream state and install stamp", (context) => {
-  const { checkout, hermesHome, options, stateDirectory } = createOwnedCheckout(
+  const { checkout, nastechHome, options, stateDirectory } = createOwnedCheckout(
     context,
     JSON.stringify({ packages: { venv: { environment: "x" } } })
   );
   fs.mkdirSync(path.join(stateDirectory, "environments", "abc", "venv"), { recursive: true });
   fs.writeFileSync(path.join(stateDirectory, "environments", "abc", "venv", "pyvenv.cfg"), "");
-  const otherInstall = path.join(hermesHome, "installs", "0123456789abcdef");
+  const otherInstall = path.join(nastechHome, "installs", "0123456789abcdef");
   fs.mkdirSync(otherInstall, { recursive: true });
   fs.writeFileSync(path.join(otherInstall, "facts.json"), "{}");
-  fs.mkdirSync(path.join(hermesHome, "tools", "python"), { recursive: true });
-  fs.writeFileSync(path.join(hermesHome, "config.yaml"), "model: x\n");
+  fs.mkdirSync(path.join(nastechHome, "tools", "python"), { recursive: true });
+  fs.writeFileSync(path.join(nastechHome, "config.yaml"), "model: x\n");
   fs.writeFileSync(path.join(checkout, "install-stamp.json"), JSON.stringify({ updateMechanism: "self" }));
   fs.writeFileSync(path.join(checkout, "pyproject.toml"), "");
 
@@ -209,8 +209,8 @@ test("reclaims only this checkout's upstream state and install stamp", (context)
   assert.equal(fs.existsSync(path.join(checkout, "install-stamp.json")), false);
   assert.equal(fs.existsSync(path.join(checkout, "pyproject.toml")), true);
   assert.equal(fs.existsSync(path.join(otherInstall, "facts.json")), true);
-  assert.equal(fs.existsSync(path.join(hermesHome, "tools", "python")), true);
-  assert.equal(fs.existsSync(path.join(hermesHome, "config.yaml")), true);
+  assert.equal(fs.existsSync(path.join(nastechHome, "tools", "python")), true);
+  assert.equal(fs.existsSync(path.join(nastechHome, "config.yaml")), true);
   assert.deepEqual(result.removed, [
     path.join(checkout, "install-stamp.json"),
     path.join(stateDirectory, "facts.json"),
@@ -221,13 +221,13 @@ test("reclaims only this checkout's upstream state and install stamp", (context)
 });
 
 test("reclaim is a no-op without upstream state", (context) => {
-  const { checkout, hermesHome, options } = createOwnedCheckout(context);
-  fs.mkdirSync(hermesHome, { recursive: true });
+  const { checkout, nastechHome, options } = createOwnedCheckout(context);
+  fs.mkdirSync(nastechHome, { recursive: true });
   const output = quietLog();
   const result = reclaimNpmOwnership(checkout, { ...options, isTracked: () => false, ...output });
   assert.deepEqual(result, { removed: [], failed: [] });
   assert.deepEqual(output.messages, []);
-  assert.deepEqual(fs.readdirSync(hermesHome), []);
+  assert.deepEqual(fs.readdirSync(nastechHome), []);
 });
 
 test("reclaim keeps an install stamp that upstream tracks", (context) => {
@@ -247,13 +247,13 @@ test("reclaim keeps an install stamp when git cannot say whether it is tracked",
 });
 
 test("reclaim refuses upstream state reached through a symbolic link", (context) => {
-  const { checkout, hermesHome, options } = createOwnedCheckout(context);
-  const elsewhere = path.join(path.dirname(hermesHome), "elsewhere");
+  const { checkout, nastechHome, options } = createOwnedCheckout(context);
+  const elsewhere = path.join(path.dirname(nastechHome), "elsewhere");
   fs.mkdirSync(path.join(elsewhere, getInstallKey(checkout)), { recursive: true });
   fs.writeFileSync(path.join(elsewhere, getInstallKey(checkout), "facts.json"), "{}");
-  fs.mkdirSync(hermesHome, { recursive: true });
+  fs.mkdirSync(nastechHome, { recursive: true });
   try {
-    fs.symlinkSync(elsewhere, path.join(hermesHome, "installs"), "junction");
+    fs.symlinkSync(elsewhere, path.join(nastechHome, "installs"), "junction");
   } catch (error) {
     context.skip(`symlinks are unavailable: ${error.code}`);
     return;

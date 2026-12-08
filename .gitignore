@@ -1,10 +1,10 @@
 node_modules/
 dist/
-.hermes-agent-runtime.json
+.nastech-agent-runtime.json
 .uv_bin/
 runtime/
 *.tgz
 npm-debug.log*
 .DS_Store
 .worktrees/
-.hermes-agent-provision.lock
+.nastech-agent-provision.lock
